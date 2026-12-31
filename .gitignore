@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# macOS / OS
+.DS_Store
+Thumbs.db
+
+# Office & Render Artifacts
+~$*.pptx
+~$*.docx
+~$*.xlsx
+build/
+dist/
+output/
+qa_render/
+tmp/
+scratch/
+*.log
