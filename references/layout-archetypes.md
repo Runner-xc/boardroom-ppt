@@ -1,10 +1,13 @@
-# Dynamic Template Binding, Visual Guardrails & 8 Native Layout Archetypes
+# Dynamic Template Binding, Built-in Styles, Visual Guardrails & 8 Native Layout Archetypes
 
-## 1. Dynamic Template Binding Contract
+## 1. Visual Theme Contract (Template Mode & Built-in Style Mode)
 
-`boardroom-ppt` never relies on a hardcoded corporate template. Instead, `scripts/extract_template.py` inspects the user's reference `.pptx` to extract `theme_profile.json` and clone clean benchmark slides:
+`boardroom-ppt` never locks users into a single hardcoded enterprise template. It supports two complementary native-editable pipelines that share the exact same 8 layout archetypes:
 
-1. **Preserve Native Chrome (`0..keep_n-1`)**: Keep the reference slide's top divider line, brand geometric emblem, header title textbox (including multi-stop XML text gradients if present), corporate logo, and background fill intact.
+- **Template Mode (with user `.pptx`)**: `scripts/extract_template.py` inspects the user's reference `.pptx` to extract `theme_profile.json` and clone clean benchmark slides (`BoardroomTheme.from_profile(...)`).
+- **Built-in / Custom Style Mode (template-free)**: `scripts/style_presets.py` loads any of the 6 built-in styles in `references/styles/*.md` or user-saved styles in `${BOARDROOM_PPT_HOME:-~/.boardroom-ppt}/styles/*.md` (`BoardroomTheme.from_style(...)`), and `create_styled_presentation` + `add_styled_cover_slide` / `add_styled_toc_slide` / `add_styled_divider_slide` / `add_styled_content_slide` / `add_styled_closing_slide` synthesize clean native OOXML chrome automatically.
+
+1. **Preserve Native Chrome (`0..keep_n-1` or Style Chrome)**: Keep the reference slide's top divider line, brand geometric emblem, header title textbox (including multi-stop XML text gradients if present), corporate logo, and background fill intact — or synthesize style-matched chrome via `apply_slide_chrome`.
 2. **Standard 16:9 Canvas Coordinates (`13.333" × 7.500"`)**:
    - **Header Zone**: `y = 0.00" .. 0.90"` (owned by template chrome; title typically at `x = 1.00", y = 0.25"`).
    - **Safe Content Canvas**: `x = 0.55" .. 12.78"` (`width = 12.23"`), `y = 1.08" .. 7.05"`.
@@ -33,9 +36,32 @@ Executive boardrooms read slides on projectors and printed handouts simultaneous
 
 ---
 
-## 3. The Eight Native Editable Slide Archetypes
+## 3. Complete Visual Component & Diagram Catalog (`Step 3 大纲内容编排 → 原生/高清组件映射表`)
 
-Map every content slide in `03_slide_copy.md` to one of these 8 proven archetypes implemented in `scripts/boardroom_primitives.py`:
+During **Step 3 (Outline Content Arrangement `内容编排`)** and **Step 8 (Full Deck Production)**, map every planned slide visual directly to these executable builders in [`scripts/boardroom_primitives.py`](../scripts/boardroom_primitives.py) and [`scripts/chart_kit.py`](../scripts/chart_kit.py):
+
+| 大纲“内容编排”组件类型 | 实现方式 | 对应函数 / 原型 | 最佳表达场景 |
+| :--- | :---: | :--- | :--- |
+| **政策背书卡（带文号）** | 100% 原生 | `build_three_column_cards` (`right_tag="国办发〔...〕"`) | 国家级＋省市政策依据、法规与标准对标 |
+| **原生数据表格** | 100% 原生 | `add_native_table` / `restyle_table` | 投资概算、损益测算、竞品/公开招采比价、指标清单 |
+| **结构化文字卡片** | 100% 原生 | `add_floating_card` + `add_rich_bullets` | 核心观点拆解、多维效益、风险与对策 |
+| **业务流程图** | 100% 原生 | `build_actor_pipeline` | 端到端业务流转、多节点闭环与底部合规边界 |
+| **分层架构图** | 100% 原生 | `build_layered_architecture` | 总体技术架构、产品功能分层、治理体系架构 |
+| **实施路线图 / 时间轴** | 100% 原生 | `build_timeline_steps` | 前置就绪度＋分阶段推进路线、年度阶梯演进 |
+| **跨主体泳道图** | 100% 原生 | `build_swimlane_diagram` | 跨部门/甲乙方/多机构协同流程与权责分工界面 |
+| **因果鱼骨图** | 100% 原生 | `build_fishbone_diagram` | 现状症结根因诊断、质量/效率瓶颈拆解（最多 6 根主骨） |
+| **排期甘特图** | 100% 原生 | `build_native_gantt` | 周级/月级项目建设排期、责任人分配与关键里程碑条 |
+| **对比效果图 / 示例样例图** | 原生卡＋实图 | `build_comparison_cards` (`image_path` 可选) | 改造前后对比、传统 vs 本方案对比、产品输出样例展示 |
+| **议案 / 拍板决议卡** | 100% 原生 | `build_board_resolutions` | 末页提请审议事项、请示拍板与跨部门协调清单 |
+| **柱折回本 / 趋势图** | 300 DPI 透明图 | `plot_cashflow_payback` | 年度收支对比＋累计净现金流回本曲线 |
+| **饼状图 / 环形图** | 300 DPI 透明图 | `plot_pie_chart` / `plot_donut_breakdown` | 市场份额、预算结构占比、存量样本品类分布 |
+| **矩阵热力图** | 300 DPI 透明图 | `plot_heatmap` | 区域/行业需求热度矩阵、风险评估矩阵、模块成熟度评估 |
+| **横向排名条形图** | 300 DPI 透明图 | `plot_horizontal_ranking` | 意向客户需求池排名、同类项目造价对比、竞品得分对比 |
+| **国标红线阈值仪表盘** | 300 DPI 透明图 | `plot_threshold_gauge` | POC 实测指标 vs 国标/监管红线达标核验 |
+
+---
+
+## 4. Eight Classic Boardroom Page Compositions
 
 ### Archetype 1: Three-Column Policy / Window Matrix (`build_three_column_cards`)
 - **Best For**: Policy drivers (`S04`), launch window synthesis (`S08`), 3-pillar value propositions.

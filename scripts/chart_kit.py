@@ -16,6 +16,7 @@ matplotlib.use("Agg")
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import FancyBboxPatch, Wedge
 
 
@@ -102,7 +103,7 @@ def plot_cashflow_payback(
     ax2.spines["right"].set_color("#A7F3D0")
 
     for xi, cv in zip(x, cum_net):
-        offset = 14 if cv >= 0 else -16
+        offset = 14 if cv >= 0 else -18
         ax2.annotate(
             f"{cv:+.0f}万",
             (xi, cv),
@@ -112,6 +113,8 @@ def plot_cashflow_payback(
             fontsize=8.4,
             fontweight="bold",
             color=emerald_hex if cv >= 0 else "#DC2626",
+            bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.85),
+            zorder=6,
         )
 
     ax1.set_title(payback_label, fontsize=10.2, fontweight="bold", color="#1E293B", pad=10)
@@ -248,4 +251,95 @@ def plot_threshold_gauge(
     ax.text(0, 0.30, f"{value_pct:.2f}%", ha="center", va="center", fontsize=14.5, fontweight="bold", color="#059669")
     ax.text(0, 0.02, title_label, ha="center", va="center", fontsize=8.2, fontweight="bold", color="#0F172A")
     ax.text(0, -0.19, status_label, ha="center", va="center", fontsize=7.8, color="#059669")
+    return _save_transparent(fig, out_path)
+
+
+def plot_pie_chart(
+    labels: Sequence[str],
+    values: Sequence[float],
+    title_label: str,
+    out_path: str,
+    colors: Optional[Sequence[str]] = None,
+    figsize: tuple = (3.80, 2.45),
+) -> str:
+    """300-DPI transparent executive pie chart (`饼状图`) with percentage legend."""
+    configure_cjk_font()
+    palette = list(colors or ["#1F5FA8", "#0891B2", "#3B82F6", "#93C5FD", "#CBD5E1"])
+    fig = plt.figure(figsize=figsize, dpi=300)
+    fig.patch.set_alpha(0.0)
+
+    ax = fig.add_axes([0.02, 0.06, 0.52, 0.80])
+    ax.set_aspect("equal")
+    ax.patch.set_alpha(0.0)
+    ax.pie(
+        values,
+        startangle=90,
+        counterclock=False,
+        colors=palette[: len(values)],
+        wedgeprops=dict(edgecolor="#FFFFFF", linewidth=1.6),
+    )
+    if title_label:
+        fig.text(0.28, 0.92, title_label, ha="center", va="center", fontsize=9.5, fontweight="bold", color="#1E293B")
+
+    ax_leg = fig.add_axes([0.56, 0.10, 0.42, 0.76])
+    ax_leg.axis("off")
+    total = sum(values) or 1.0
+    step = min(0.22, 0.88 / max(len(labels), 1))
+    for i, (lbl, val) in enumerate(zip(labels, values)):
+        yy = 0.84 - i * step
+        col = palette[i % len(palette)]
+        ax_leg.add_patch(FancyBboxPatch((0.02, yy - 0.05), 0.08, 0.10, boxstyle="round,pad=0.01,rounding_size=0.02", facecolor=col, edgecolor="none"))
+        ax_leg.text(0.16, yy, f"{lbl}  {val / total * 100.0:.1f}%", va="center", fontsize=8.3, fontweight="bold", color="#334155")
+    return _save_transparent(fig, out_path)
+
+
+def plot_heatmap(
+    row_labels: Sequence[str],
+    col_labels: Sequence[str],
+    matrix: Sequence[Sequence[float]],
+    title_label: str,
+    out_path: str,
+    primary_hex: str = "#1F5FA8",
+    low_hex: str = "#F1F5F9",
+    value_fmt: str = "{:.1f}",
+    figsize: tuple = (5.20, 3.10),
+) -> str:
+    """300-DPI transparent annotated matrix heatmap (`热力图`) matching slide brand palette."""
+    configure_cjk_font()
+    arr = np.array(matrix, dtype=float)
+    cmap = LinearSegmentedColormap.from_list("boardroom_heat", [low_hex, primary_hex])
+
+    fig, ax = plt.subplots(figsize=figsize, dpi=300)
+    fig.patch.set_alpha(0.0)
+    ax.patch.set_alpha(0.0)
+
+    im = ax.imshow(arr, cmap=cmap, aspect="auto")
+    ax.set_xticks(np.arange(len(col_labels)))
+    ax.set_yticks(np.arange(len(row_labels)))
+    ax.set_xticklabels(col_labels, fontsize=8.8, fontweight="bold", color="#1E293B")
+    ax.set_yticklabels(row_labels, fontsize=8.8, fontweight="bold", color="#1E293B")
+    ax.tick_params(top=False, bottom=False, left=False, right=False)
+    for sp in ("top", "right", "bottom", "left"):
+        ax.spines[sp].set_visible(False)
+
+    # White gridlines between cells
+    ax.set_xticks(np.arange(arr.shape[1] + 1) - 0.5, minor=True)
+    ax.set_yticks(np.arange(arr.shape[0] + 1) - 0.5, minor=True)
+    ax.grid(which="minor", color="#FFFFFF", linestyle="-", linewidth=2.0)
+    ax.tick_params(which="minor", bottom=False, left=False)
+
+    vmin, vmax = float(arr.min()), float(arr.max())
+    mid = vmin + (vmax - vmin) * 0.55
+    for r_i in range(arr.shape[0]):
+        for c_i in range(arr.shape[1]):
+            val = arr[r_i, c_i]
+            txt_col = "#FFFFFF" if val >= mid and vmax > vmin else "#1E293B"
+            ax.text(c_i, r_i, value_fmt.format(val), ha="center", va="center", fontsize=8.6, fontweight="bold", color=txt_col)
+
+    if title_label:
+        ax.set_title(title_label, fontsize=10.0, fontweight="bold", color="#1E293B", pad=10)
+    cbar = fig.colorbar(im, ax=ax, fraction=0.035, pad=0.03)
+    cbar.outline.set_visible(False)
+    cbar.ax.tick_params(labelsize=7.8, colors="#64748B")
+    fig.tight_layout()
     return _save_transparent(fig, out_path)

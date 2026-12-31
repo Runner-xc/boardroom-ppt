@@ -16,11 +16,30 @@ In SOE and government executive reviews, unresolved **compliance defects** (`合
 
 ---
 
-### Red Line 2: Authoritative External Provenance (`外部真源铁律`)
-Every price assumption, engineering unit rate, and peer project comparison must survive live questioning (`“这个数哪来的？”`).
-- **Pricing Basis**: Cite provincial healthcare/public-service procurement catalogs, published exchange transactions, or public hospital/government tender awards (distinguishing raw/desensitized base products from human-annotated premium products).
-- **Cost & Workload Basis**: Cite official provincial/municipal fiscal IT budgeting circulars (e.g., person-month standard rates and reuse/risk adjustment factors) plus at least **3 public tender award comparisons** (`项目名称 + 公开中标金额 + 建设范围对比`) showing the proposed capex is disciplined and below peer benchmarks.
-- **Zero Unverifiable Hype**: Remove unattributed consulting slogans ("trillion-yuan market", "industry average 40% net margin"). Use verifiable local inventory audits and signed Letters of Intent (LOIs).
+### Red Line 2: Authoritative Latest Policies & Multi-Round Provenance (`权威政策多轮核查与带文号引用铁律`)
+Every cited policy, price assumption, engineering unit rate, and peer project comparison must be grounded in **verifiable official primary sources** and survive live executive questioning (`“这份文件全称和文号是什么？”` / `“这个数哪来的？”`).
+
+1. **Authoritative Official Websites First (`权威官网检索、国家级优先`)**:
+   - Prioritize **national-level latest effective policies** from official `.gov.cn` portals first:
+     - 中央及国务院：`www.gov.cn`（中国政府网政策文件库/国务院公报）
+     - 国家部委：`www.ndrc.gov.cn`（国家发改委）、`www.nda.gov.cn`（国家数据局）、`www.mof.gov.cn`（财政部）、`www.miit.gov.cn`（工信部）、`www.sasac.gov.cn`（国务院国资委）、`www.nhc.gov.cn`（国家卫健委）、`www.nhsa.gov.cn`（国家医保局）等对应行业主管部委官网
+   - Pair national policies with **latest provincial & municipal implementing policies** from provincial/municipal People's Government (`*.gov.cn`) or department official websites to form a rigorous **`国家 → 省 → 市`** vertical alignment chain.
+   - **Strictly forbidden**: Relying on model memory, self-media articles, WeChat summary posts, or unverified secondary blogs as policy sources.
+2. **Three-Round Verification Closed Loop (`三轮交叉核查闭环`)**:
+   - **Round 1 (Official Retrieval)**: Run `scripts/verify_policies.py search --keywords "<主题词>"` and/or targeted `site:gov.cn` official searches to find the **latest effective** national and local policies (check whether newer circulars supersede older ones).
+   - **Round 2 (Primary-Source Page Verification)**: Open/fetch the actual official `.gov.cn` URL (or run `scripts/verify_policies.py verify --url ...`) and verify **4 exact fields verbatim**:
+     1. 准确文件全称 (`《……》`)
+     2. 准确发文字号（如 `国办发〔2026〕34号`、`发改数据〔202X〕XX号`；若官方发布件确实无公开文号如部分中办国办印发文件，须如实核验发文机关与准确印发日期，**绝不杜撰假文号**）
+     3. 发文机关与准确发布/成文日期 (`YYYY-MM-DD`)
+     4. 与本项目直接相关的原文条款摘录 ＋ 官方原文 URL（登记入 `02_data_ledger.json` 的 `policy_citations` 字段）
+   - **Round 3 (Pre-Build & QA Cross-Check)**: Run `scripts/verify_policies.py verify --ledger 02_data_ledger.json` before Gate 2 and `scripts/qa_deck.py --ledger 02_data_ledger.json` in Phase 5 to confirm every verified policy's `发文字号` appears **verbatim** on the PPT slides.
+3. **Mandatory Document Number on PPT Slides (`制作 PPT 必须附带真实发文字号`)**:
+   - Every policy cited on Policy Driver (`S04`), Launch Window (`S08`), Compliance Basis, or Pricing/Cost Benchmark slides **must display its verified `发文字号`** (e.g., in card `right_tag`, table provenance column, or citation pill).
+   - **Zero-Hallucination Iron Rule**: If a document number cannot be confirmed on an official `.gov.cn` page after multi-round checks, **never invent or approximate one**—either substitute an officially verified policy that carries a confirmed document number, or flag it at Gate 1/Gate 2 for the user to supply the internal/official document number.
+4. **External Price, Cost & Peer Tender Provenance**:
+   - **Pricing Basis**: Cite provincial healthcare/public-service procurement catalogs, published exchange transactions, or public hospital/government tender awards (`ccgp.gov.cn` / provincial tender platforms), distinguishing raw/desensitized base products from human-annotated premium products.
+   - **Cost & Workload Basis**: Cite official provincial/municipal fiscal IT budgeting circulars (with document number) plus at least **3 public tender award comparisons** (`项目名称 + 公开中标金额 + 建设范围对比`).
+   - **Zero Unverifiable Hype**: Remove unattributed consulting slogans ("trillion-yuan market", "industry average 40% net margin"). Use verifiable local inventory audits and signed Letters of Intent (LOIs).
 
 ---
 
@@ -38,6 +57,18 @@ Board reviewers immediately spot missing cost items or cross-slide mismatches. B
 {
   "project_name": "某市级数据流通利用场景建设（试点）",
   "horizon_years": [2027, 2028, 2029, 2030],
+  "policy_citations": [
+    {
+      "level": "national",
+      "title": "国务院办公厅关于加快公共数据资源开发利用的意见",
+      "doc_no": "国办发〔2024〕XX号",
+      "issuing_agency": "国务院办公厅",
+      "pub_date": "2024-10-09",
+      "official_url": "https://www.gov.cn/zhengce/content/...",
+      "key_clause": "明确公共数据授权运营机制与安全合规边界",
+      "verified_rounds": 2
+    }
+  ],
   "capex": {
     "total_wan": 377.05,
     "software_wan": 280.00,
@@ -101,17 +132,18 @@ The final visible slide (`提请审议事项`) must read like draft board resolu
 
 ---
 
-## 2. Three-Tier Slide Copy Compression Rules (`去 Word 化三层表达规范`)
+## 2. Zero-Fluff, Non-Bureaucratic Three-Tier Copy Rules (`去废话·去官腔·三层表达规范`)
 
-Eliminate both **Word-style gray text walls** (`大段灰字堆砌`) and **cryptic telegraphic fragments** (`删成残缺暗语看不懂`). Every content slide obeys a strict **3-Tier Hierarchy**:
+Read [`references/officialese-copy-guide.md`](officialese-copy-guide.md) before drafting `03_slide_copy.md`. Keep the **concise density and precision** of formal documents while **avoiding stiff bureaucratic clichés** (`深入贯彻落实 / 强化顶层设计 / 抓实抓细 / 多措并举 / 建立健全长效机制`) and **AI/internet buzzwords** (`痛点 / 引爆 / 全面赋能 / 毋庸置疑 / 综上所述`). Business, technical, financial, and roadmap slides must read like crisp, direct plain-Chinese briefing speech to a chairman; reserve formal wording strictly for **verified policy citations** and the **S24 minutes-ready resolutions**:
 
-1. **Tier 1 — Conclusion-First Header Title (`1 行，≤32 字`)**
-   - State the boardroom takeaway with core numbers directly in the slide title.
+1. **Three Cuts Discipline (`三刀删字律`)**: Strip both AI/marketing fluff and empty bureaucratic clichés; drop repeated project subjects inside body cards/tables; ensure every bullet carries a concrete action, metric, verified document number, or deliverable.
+2. **Tier 1 — Conclusion-First Header Title (`1 行，≤32 字`)**
+   - Format: `主题词：核心判断＋关键数字/边界`.
    - *Weak*: `投资回报分析`
-   - *Strong*: `投资回报：扣除全周期固定与变动支出，集团四年净利 68 万、3.52 年回本`
-2. **Tier 2 — Lead Framing Strip or Section Pill (`1–2 行，≤65 字`)**
-   - One crisp summary sentence or two section pills (`一、...` / `二、...`) orienting the eye before reading cards or tables.
-3. **Tier 3 — Structured Card / Table / Node Body (`粗体锚点 ＋ 一句白话短释`)**
-   - Inside every card bullet or list item, format as:
-     **`[4–6 字蓝/黑粗体关键词锚点]`** ＋ `12–22 字白话短句（含关键数字/动作/产出）`。
+   - *Strong*: `投资回报：扣完运维与税费，四年净利 68 万、3.52 年回本`
+3. **Tier 2 — Lead Framing Strip or Section Pill (`1 句，24–48 字`)**
+   - One crisp plain-Chinese framing clause (`前提/抓手＋核心结论`) or two section pills (`一、...` / `二、...`), never repeating the header title verbatim.
+4. **Tier 3 — Structured Card / Table / Node Body (`粗体锚点 ＋ 大白话实义短句`)**
+   - Card bullets: **`[4–6 字直白粗体锚点]`** ＋ `12–22 字实干短句（含动作/数值/文号/产出）`. Sibling cards keep **parallel anchor length**.
+   - Native table cells: `≤18` chars per cell (numbers, concise labels, verified document numbers, or tender provenance).
    - Maximum **3–4 bullets per card**, **1–2 lines per bullet**, **zero paragraphs over 3 lines** anywhere on a slide.

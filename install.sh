@@ -30,4 +30,12 @@ if [ -d "$HOME/.codex" ]; then
   link_skill "$HOME/.codex/skills"
 fi
 
+if [ -d "$HOME/.hermes" ]; then
+  link_skill "$HOME/.hermes/skills"
+fi
+
+if [ -d "$HOME/.openclaw" ]; then
+  link_skill "$HOME/.openclaw/skills"
+fi
+
 echo "Done. Any git pull or local update in $REPO_DIR takes effect immediately."

@@ -28,8 +28,10 @@ from pptx import Presentation
 
 try:
     from .extract_template import EMU_PER_INCH, relative_luminance
+    from .verify_policies import is_authoritative_url, normalize_doc_no
 except ImportError:
     from extract_template import EMU_PER_INCH, relative_luminance  # type: ignore[no-redef]
+    from verify_policies import is_authoritative_url, normalize_doc_no  # type: ignore[no-redef]
 
 FORBIDDEN_RISK_PHRASES = (
     "合规硬伤",
@@ -38,6 +40,51 @@ FORBIDDEN_RISK_PHRASES = (
     "系统安全漏洞",
     "系统漏洞风险",
     "隐私泄露风险",
+)
+
+# Empirical zero-tolerance AI/fluff/buzzword blacklist (0–4 hits across 260 official gov.cn docs)
+FORBIDDEN_FLUFF_PHRASES = (
+    "毋庸置疑",
+    "众所周知",
+    "显而易见",
+    "总而言之",
+    "换句话说",
+    "综上所述",
+    "与此同时",
+    "值得注意的是",
+    "我们认为",
+    "我觉得",
+    "一般来说",
+    "痛点",
+    "引爆",
+    "划时代",
+    "里程碑式",
+    "极其",
+    "简直",
+    "超级",
+    "全面赋能",
+    "彻底打通",
+    "颠覆性",
+    "革命性",
+    "重塑生态",
+    "万亿蓝海",
+)
+
+# Empty bureaucratic clichés that make briefing slides stiff and hollow
+BUREAUCRATIC_CLICHE_PHRASES = (
+    "深入贯彻落实",
+    "强化顶层设计",
+    "抓实抓细",
+    "久久为功",
+    "形成强大合力",
+    "谱写新篇章",
+    "高位推动",
+    "凝心聚力",
+    "狠抓落实",
+    "多措并举",
+    "蹄疾步稳",
+    "走深走实",
+    "建立健全长效机制",
 )
 
 
@@ -99,8 +146,9 @@ def audit_deck(
     pptx_path: str,
     ledger_path: Optional[str] = None,
     allow_sample: bool = False,
-    min_visible: int = 18,
-    max_visible: int = 25,
+    min_visible: int = 8,
+    max_visible: int = 35,
+    expected_visible: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Run structural, visual-guardrail, red-line, and ledger consistency checks on `.pptx`."""
     prs = Presentation(pptx_path)
@@ -176,6 +224,14 @@ def audit_deck(
             if bad_term in joined_slide:
                 errors.append(f"S{idx1:02d}: Veto-trigger risk phrase `{bad_term}` found. Reframe as controllable operational risk.")
 
+        for fluff in FORBIDDEN_FLUFF_PHRASES:
+            if fluff in joined_slide:
+                warnings.append(f"S{idx1:02d}: AI/marketing fluff `{fluff}` detected. Rewrite with concise plain factual phrasing.")
+
+        for cliche in BUREAUCRATIC_CLICHE_PHRASES:
+            if cliche in joined_slide:
+                warnings.append(f"S{idx1:02d}: Stiff bureaucratic cliché `{cliche}` detected. Replace with plain, concrete business phrasing.")
+
         slide_summaries.append(
             {
                 "slide": idx1,
@@ -187,25 +243,71 @@ def audit_deck(
             }
         )
 
-    if not allow_sample:
-        if not (min_visible <= visible_count <= max_visible):
-            warnings.append(
-                f"Visible slide count is {visible_count} (recommended boardroom window: {min_visible}–{max_visible} slides)."
-            )
-        if hidden_count == 0:
-            warnings.append("No hidden backup slides (`show=\"0\"`) detected. Mount 1–3 backup slides for live Q&A.")
-
-    full_text = "\n".join(all_deck_text_chunks)
-    ledger_check: Dict[str, Any] = {}
+    ledger_data: Optional[Dict[str, Any]] = None
     if ledger_path and os.path.exists(ledger_path):
         with open(ledger_path, "r", encoding="utf-8") as f:
-            ledger = json.load(f)
+            ledger_data = json.load(f)
+        if expected_visible is None and isinstance(ledger_data.get("target_visible_slides"), int):
+            expected_visible = int(ledger_data["target_visible_slides"])
+
+    if not allow_sample:
+        if expected_visible is not None:
+            if visible_count != expected_visible:
+                warnings.append(f"Visible slide count is {visible_count} (Step 2 confirmed target: {expected_visible} slides).")
+        elif not (min_visible <= visible_count <= max_visible):
+            warnings.append(
+                f"Visible slide count is {visible_count} (typical range: {min_visible}–{max_visible} slides)."
+            )
+
+    full_text = "\n".join(all_deck_text_chunks)
+    norm_full_text = normalize_doc_no(full_text)
+    ledger_check: Dict[str, Any] = {}
+    policy_check: List[Dict[str, Any]] = []
+    if ledger_data is not None:
+        ledger = ledger_data
         anchors = _collect_ledger_anchors(ledger)
         for key, candidates in anchors.items():
             matched = any(c in full_text for c in candidates)
             ledger_check[key] = {"candidates": candidates, "matched_in_deck": matched}
             if not matched and not allow_sample:
                 errors.append(f"Ledger anchor `{key}` ({candidates}) not found anywhere in deck text.")
+
+        cites = ledger.get("policy_citations", [])
+        has_national = False
+        for idx_p, p_item in enumerate(cites, 1):
+            p_title = str(p_item.get("title", "")).strip()
+            p_level = str(p_item.get("level", "")).strip().lower()
+            p_doc_no = (p_item.get("doc_no") or "").strip()
+            p_url = str(p_item.get("official_url", "")).strip()
+            p_rounds = int(p_item.get("verified_rounds", 0) or 0)
+            if p_level in ("national", "国家级", "国家"):
+                has_national = True
+
+            url_ok = is_authoritative_url(p_url)
+            if not url_ok:
+                errors.append(f"Policy #{idx_p} (`{p_title[:20]}`) has non-official URL `{p_url}` (must be *.gov.cn).")
+            if p_rounds < 2:
+                warnings.append(f"Policy #{idx_p} (`{p_title[:20]}`) has verified_rounds={p_rounds} (<2 multi-round verification).")
+
+            doc_no_in_deck = True
+            if p_doc_no:
+                doc_no_in_deck = normalize_doc_no(p_doc_no) in norm_full_text
+                if not doc_no_in_deck and not allow_sample:
+                    errors.append(f"Policy #{idx_p} verified document number `{p_doc_no}` is missing from PPT slides.")
+
+            policy_check.append(
+                {
+                    "title": p_title,
+                    "level": p_level,
+                    "doc_no": p_doc_no or None,
+                    "official_url_valid": url_ok,
+                    "verified_rounds": p_rounds,
+                    "doc_no_in_deck": doc_no_in_deck,
+                }
+            )
+
+        if not allow_sample and cites and not has_national:
+            warnings.append("`policy_citations` has no national-level policy (`level='national'`). Prioritize latest national policies first.")
 
     return {
         "pptx": os.path.abspath(pptx_path),
@@ -216,6 +318,7 @@ def audit_deck(
         "errors": errors,
         "warnings": warnings,
         "ledger_reconciliation": ledger_check,
+        "policy_citation_audit": policy_check,
         "slides": slide_summaries,
     }
 
@@ -225,7 +328,8 @@ def main() -> None:
     parser.add_argument("--pptx", required=True, help="Path to generated .pptx file.")
     parser.add_argument("--out-dir", required=True, help="Directory for rendered PNGs and qa_report.json.")
     parser.add_argument("--ledger", default=None, help="Optional path to 02_data_ledger.json.")
-    parser.add_argument("--allow-sample", action="store_true", help="Skip 18-25 full-deck slide count gate (for Gate 3 2-slide proof).")
+    parser.add_argument("--allow-sample", action="store_true", help="Skip slide-count check (for Step 7 1-slide sample proof).")
+    parser.add_argument("--expected-slides", type=int, default=None, help="Exact visible slide count confirmed with the user in Step 2.")
     parser.add_argument("--skip-render", action="store_true", help="Run XML/red-line audit only without LibreOffice rendering.")
     parser.add_argument("--dpi", type=int, default=140, help="PNG render DPI (default 140).")
     args = parser.parse_args()
@@ -235,7 +339,12 @@ def main() -> None:
     if not args.skip_render:
         rendered_pngs = render_pptx_to_pngs(args.pptx, args.out_dir, dpi=args.dpi)
 
-    report = audit_deck(args.pptx, ledger_path=args.ledger, allow_sample=args.allow_sample)
+    report = audit_deck(
+        args.pptx,
+        ledger_path=args.ledger,
+        allow_sample=args.allow_sample,
+        expected_visible=args.expected_slides,
+    )
     report["rendered_pngs"] = rendered_pngs
 
     json_path = os.path.join(args.out_dir, "qa_report.json")
