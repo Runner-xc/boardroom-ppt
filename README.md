@@ -175,7 +175,7 @@ python3 scripts/qa_deck.py --pptx build/final_deck.pptx --ledger build/03_data_l
 
 ## 样例模板图展示（内置固定模板库 `templates/*.pptx`）
 
-项目内置 **6 套标准 6 页母版（封面 / 目录 / 章节过渡 / 基准表格与指标 / 双栏对比 / 封底）的原生可编辑 `.pptx` 模板文件**（定义规范见 [`references/template-library-spec.md`](references/template-library-spec.md)）。以下预览图均由本仓库原生代码直接生成并经 LibreOffice 渲染导出，所有文字、表格与结构块均可在 PowerPoint / WPS 中直接编辑：
+项目内置 **6 套原生可编辑 `.pptx` 固定模板**（定义规范见 [`references/template-library-spec.md`](references/template-library-spec.md)）。每张预览图均展示了该风格下一套完整 **12 页通用示例 PPT（1 封面 → 2 目录 → 3 背景 → 4 流程图 → 5 架构图 → 6 饼图与热力图 → 7 测算表与柱折图 → 8 前后对比图 → 9 协同泳道图 → 10 诊断鱼骨图 → 11 排期甘特图 → 12 封底）** 的真实渲染总览效果：
 
 | 国企科技蓝（[`templates/soe-tech-blue.pptx`](templates/soe-tech-blue.pptx)） | 党政庄重红（[`templates/party-gov-red.pptx`](templates/party-gov-red.pptx)） |
 | --- | --- |
